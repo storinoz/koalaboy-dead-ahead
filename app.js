@@ -1,3 +1,6 @@
+import { characterEntries, customBuildToDisplay } from './shared/catalog.js';
+import { initAdmin } from './admin.js';
+
 const state = {
   data: null,
   itemAssets: null,
@@ -8,6 +11,9 @@ const state = {
   characterIndex: 0,
   buildIndex: 0,
   skinIndex: 0,
+  teamFilter: '',
+  customBuilds: [],
+  ready: false,
 };
 
 const elements = {
@@ -47,7 +53,19 @@ const elements = {
   copyLink: document.querySelector("#copyLink"),
   toast: document.querySelector("#toast"),
   sources: document.querySelector("#generalSources"),
+  teamFilter: document.querySelector('#teamFilter'),
+  teamFilterOptions: document.querySelector('#teamFilterOptions'),
+  teamFilterIcon: document.querySelector('#teamFilterIcon'),
+  teamFilterName: document.querySelector('#teamFilterName'),
 };
+
+function getBuilds(character) {
+  return [...character.builds, ...state.customBuilds.filter(build => build.character === character.name).map(customBuildToDisplay)];
+}
+
+function getEntries(query = elements.search.value) {
+  return characterEntries(state.data.characters, state.unitAssets, state.teamAssets, state.teamFilter, query);
+}
 
 function normalize(value) {
   return String(value ?? "")
@@ -63,6 +81,8 @@ function getRequestedState() {
     character: params.get("character") ?? params.get("personagem"),
     set: params.get("set"),
     skin: params.get("skin"),
+    build: params.get('build'),
+    team: params.get('team'),
   };
 }
 
@@ -76,10 +96,12 @@ function getCharacterSkins(character) {
 
 function updateUrl() {
   const character = state.data.characters[state.characterIndex];
-  const build = character.builds[state.buildIndex];
+  const build = getBuilds(character)[state.buildIndex];
   const params = new URLSearchParams();
   params.set("character", character.name);
   params.set("set", build.set);
+  if (build.id) params.set('build', build.id);
+  if (state.teamFilter) params.set('team', state.teamFilter);
   const skin = getCharacterSkins(character)[state.skinIndex];
   if (skin && !skin.primary) params.set("skin", skin.name);
   window.history.replaceState({}, "", `${window.location.pathname}?${params.toString()}`);
@@ -185,34 +207,93 @@ function renderTeam(character, skin) {
 }
 
 function buildCharacterControls() {
-  elements.characterSelect.innerHTML = state.data.characters
-    .map((character, index) => `<option value="${index}">${character.name}</option>`)
-    .join("");
+  const mobilePicker = document.querySelector('.mobile-picker');
+  const sidebar = document.querySelector('.sidebar');
+  const searchBox = document.querySelector('.search-box');
+  const mobileFilterRow = document.createElement('div');
+  mobileFilterRow.className = 'mobile-filter-row';
+  mobilePicker.prepend(mobileFilterRow);
+  const mobile = matchMedia('(max-width: 980px)');
+  function positionFilters() {
+    if (mobile.matches) mobileFilterRow.append(searchBox, elements.teamFilter);
+    else {
+      sidebar.querySelector('.sidebar-heading').after(searchBox);
+      searchBox.after(elements.teamFilter);
+    }
+  }
+  mobile.addEventListener('change', positionFilters);
+  positionFilters();
+  const all = document.createElement('button');
+  all.type = 'button';
+  all.dataset.team = '';
+  all.textContent = 'All teams';
+  all.setAttribute('aria-pressed', 'true');
+  elements.teamFilterOptions.append(all);
+  Object.entries(state.teamAssets.teams).sort((a, b) => a[1].name.localeCompare(b[1].name, 'en')).forEach(([key, team]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.team = key;
+    button.setAttribute('aria-pressed', 'false');
+    const icon = document.createElement('img');
+    icon.src = team.image;
+    icon.alt = '';
+    icon.width = icon.height = 24;
+    const name = document.createElement('span');
+    name.textContent = team.name;
+    button.append(icon, name);
+    elements.teamFilterOptions.append(button);
+  });
+  elements.teamFilterOptions.addEventListener('click', event => {
+    const button = event.target.closest('button[data-team]');
+    if (!button) return;
+    setTeamFilter(button.dataset.team);
+    elements.teamFilter.open = false;
+    elements.teamFilter.querySelector('summary').focus();
+    const entries = getEntries();
+    const entry = entries.find(entry => entry.characterIndex === state.characterIndex) ?? entries[0];
+    if (entry) selectCharacter(entry.characterIndex, 0, false, entry.skinIndex);
+    else { renderCharacterList(); updateNavigation(); updateUrl(); }
+  });
   renderCharacterList();
 }
 
-function renderCharacterList(query = "") {
-  const filtered = state.data.characters
-    .map((character, index) => ({ character, index }))
-    .filter(({ character }) => {
-      const searchableNames = [character.name, ...getCharacterSkins(character).map((skin) => skin.name)];
-      return searchableNames.some((name) => normalize(name).includes(normalize(query)));
-    });
+function setTeamFilter(key) {
+  state.teamFilter = Object.hasOwn(state.teamAssets.teams, key) ? key : '';
+  const team = state.teamAssets.teams[state.teamFilter];
+  elements.teamFilterName.textContent = team?.name ?? 'All teams';
+  elements.teamFilterIcon.hidden = !team;
+  if (team) elements.teamFilterIcon.src = team.image;
+  elements.teamFilterOptions.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.team === state.teamFilter)));
+}
 
-  elements.list.innerHTML = filtered.map(({ character, index }) => `
-    <button class="character-button${index === state.characterIndex ? " active" : ""}" type="button" data-index="${index}" aria-current="${index === state.characterIndex ? "true" : "false"}">
-      <img src="${getCharacterSkins(character)[0].image}" alt="" width="42" height="42" loading="lazy">
-      <span>${character.name}</span>
+function renderCharacterList(query = "") {
+  const filtered = getEntries(query);
+
+  elements.list.innerHTML = filtered.map(({ name, image, characterIndex, skinIndex }) => {
+    const active = characterIndex === state.characterIndex && (!state.teamFilter || skinIndex === state.skinIndex);
+    return `
+    <button class="character-button${active ? " active" : ""}" type="button" data-index="${characterIndex}" data-skin="${skinIndex}" aria-current="${active ? "true" : "false"}">
+      <img src="${image}" alt="" width="42" height="42" loading="lazy">
+      <span>${name}</span>
       <b aria-hidden="true">›</b>
     </button>
-  `).join("");
+  `; }).join("");
+  if (!filtered.length) {
+    const empty = document.createElement('p');
+    empty.className = 'empty-characters';
+    empty.textContent = 'No matching characters.';
+    elements.list.append(empty);
+  }
+  elements.characterSelect.replaceChildren(...filtered.map(entry => new Option(entry.name, `${entry.characterIndex}:${entry.skinIndex}`)));
+  const selectedEntry = filtered.find(entry => entry.characterIndex === state.characterIndex && (!state.teamFilter || entry.skinIndex === state.skinIndex));
+  elements.characterSelect.value = selectedEntry ? `${selectedEntry.characterIndex}:${selectedEntry.skinIndex}` : '';
 
-  elements.resultCount.textContent = query
+  elements.resultCount.textContent = query || state.teamFilter
     ? `${filtered.length} result${filtered.length === 1 ? "" : "s"}`
     : `${state.data.characters.length} in alphabetical order`;
 
   elements.list.querySelectorAll("button").forEach((button) => {
-    button.addEventListener("click", () => selectCharacter(Number(button.dataset.index), 0, true));
+    button.addEventListener("click", () => selectCharacter(Number(button.dataset.index), 0, true, Number(button.dataset.skin)));
   });
 }
 
@@ -236,6 +317,8 @@ function renderCharacterHero(character) {
     button.addEventListener("click", () => {
       state.skinIndex = Number(button.dataset.skinIndex);
       renderCharacterHero(character);
+      renderCharacterList(elements.search.value);
+      updateNavigation();
       updateUrl();
     });
   });
@@ -291,17 +374,15 @@ function renderUnitProfile(character) {
 function selectCharacter(index, requestedBuild = 0, focusHeading = false, requestedSkin = 0) {
   const total = state.data.characters.length;
   state.characterIndex = (index + total) % total;
-  state.buildIndex = Math.max(0, Math.min(requestedBuild, 2));
 
   const character = state.data.characters[state.characterIndex];
+  const builds = getBuilds(character);
+  state.buildIndex = Math.max(0, Math.min(requestedBuild, builds.length - 1));
   const skins = getCharacterSkins(character);
   state.skinIndex = Math.max(0, Math.min(requestedSkin, skins.length - 1));
   renderCharacterHero(character);
   renderUnitProfile(character);
-  elements.characterSelect.value = String(state.characterIndex);
-  elements.buildSelect.innerHTML = character.builds.map((build, buildIndex) =>
-    `<option value="${buildIndex}">${build.label} — ${build.set}</option>`
-  ).join("");
+  elements.buildSelect.replaceChildren(...builds.map((build, buildIndex) => new Option(`${build.custom ? 'Custom: ' : ''}${build.label} — ${build.set}`, String(buildIndex))));
   elements.buildSelect.value = String(state.buildIndex);
 
   if (character.source) {
@@ -325,11 +406,13 @@ function selectCharacter(index, requestedBuild = 0, focusHeading = false, reques
 
 function renderBuild() {
   const character = state.data.characters[state.characterIndex];
-  const build = character.builds[state.buildIndex];
+  const build = getBuilds(character)[state.buildIndex];
   elements.buildTier.textContent = build.label;
   elements.observation.textContent = build.observation;
   elements.criterion.textContent = build.criterion;
   elements.scope.textContent = state.data.scope;
+  document.querySelector('#editBuild').hidden = !build.custom;
+  document.querySelector('#deleteBuild').hidden = !build.custom;
 
   Object.entries(build.items).forEach(([itemName, item]) => {
     const card = document.querySelector(`[data-item="${itemName}"]`);
@@ -346,11 +429,19 @@ function renderBuild() {
 }
 
 function updateNavigation() {
-  const characters = state.data.characters;
-  const previous = characters[(state.characterIndex - 1 + characters.length) % characters.length];
-  const next = characters[(state.characterIndex + 1) % characters.length];
-  elements.previous.querySelector("strong").textContent = previous.name;
-  elements.next.querySelector("strong").textContent = next.name;
+  const entries = getEntries();
+  const index = entries.findIndex(entry => entry.characterIndex === state.characterIndex && (!state.teamFilter || entry.skinIndex === state.skinIndex));
+  elements.previous.disabled = elements.next.disabled = entries.length === 0;
+  elements.previous.querySelector('strong').textContent = entries.length ? entries[(index - 1 + entries.length) % entries.length].name : 'No results';
+  elements.next.querySelector('strong').textContent = entries.length ? entries[(index + 1) % entries.length].name : 'No results';
+}
+
+function navigateEntry(direction) {
+  const entries = getEntries();
+  if (!entries.length) return;
+  const index = entries.findIndex(entry => entry.characterIndex === state.characterIndex && (!state.teamFilter || entry.skinIndex === state.skinIndex));
+  const entry = entries[(index + direction + entries.length) % entries.length];
+  selectCharacter(entry.characterIndex, 0, true, entry.skinIndex);
 }
 
 function renderSources() {
@@ -372,11 +463,13 @@ function connectEvents() {
   window.addEventListener("resize", hidePerkTooltips);
   window.addEventListener("scroll", hidePerkTooltips, { passive: true });
   document.addEventListener("pointerdown", (event) => {
+    if (!elements.teamFilter.contains(event.target)) elements.teamFilter.open = false;
     if (!elements.teamBadge.contains(event.target) && !elements.teamTooltip.contains(event.target)) hideTeamTooltip();
     if (!event.target.closest('.perk-badge')) hidePerkTooltips();
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+      elements.teamFilter.open = false;
       hideTeamTooltip();
       hidePerkTooltips();
     }
@@ -384,14 +477,17 @@ function connectEvents() {
   elements.themeToggle.addEventListener("click", () => {
     applyTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
   });
-  elements.search.addEventListener("input", (event) => renderCharacterList(event.target.value));
-  elements.characterSelect.addEventListener("change", (event) => selectCharacter(Number(event.target.value), 0, true));
+  elements.search.addEventListener("input", (event) => { renderCharacterList(event.target.value); updateNavigation(); });
+  elements.characterSelect.addEventListener("change", (event) => {
+    const [index, skin] = event.target.value.split(':').map(Number);
+    selectCharacter(index, 0, true, skin);
+  });
   elements.buildSelect.addEventListener("change", (event) => {
     state.buildIndex = Number(event.target.value);
     renderBuild();
   });
-  elements.previous.addEventListener("click", () => selectCharacter(state.characterIndex - 1, 0, true));
-  elements.next.addEventListener("click", () => selectCharacter(state.characterIndex + 1, 0, true));
+  elements.previous.addEventListener("click", () => navigateEntry(-1));
+  elements.next.addEventListener("click", () => navigateEntry(1));
   elements.copyLink.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
@@ -401,7 +497,7 @@ function connectEvents() {
     }
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "/" && document.activeElement?.tagName !== "INPUT") {
+    if (event.key === "/" && !event.target.closest('input, textarea, select, dialog, [contenteditable]')) {
       event.preventDefault();
       elements.search.focus();
     }
@@ -427,18 +523,34 @@ async function init() {
     buildCharacterControls();
     renderSources();
     connectEvents();
+    await initAdmin({
+      characters: state.data.characters, itemAssets: state.itemAssets, showToast,
+      getCharacter: () => state.data.characters[state.characterIndex],
+      getBuild: () => getBuilds(state.data.characters[state.characterIndex])[state.buildIndex],
+      onBuildsChanged(builds, savedId) {
+        const previousId = getBuilds(state.data.characters[state.characterIndex])[state.buildIndex]?.id;
+        state.customBuilds = builds;
+        if (state.ready) {
+          const current = state.data.characters[state.characterIndex];
+          const index = Math.max(0, getBuilds(current).findIndex(build => build.id === (savedId ?? previousId)));
+          selectCharacter(state.characterIndex, index, false, state.skinIndex);
+        }
+      },
+    });
 
     const requested = getRequestedState();
+    setTeamFilter(requested.team);
     const characterIndex = Math.max(0, state.data.characters.findIndex(
       (character) => normalize(character.name) === normalize(requested.character),
     ));
     const character = state.data.characters[characterIndex];
-    const buildIndex = Math.max(0, character.builds.findIndex(
-      (build) => normalize(build.set) === normalize(requested.set),
+    const buildIndex = Math.max(0, getBuilds(character).findIndex(
+      (build) => requested.build ? build.id === requested.build : normalize(build.set) === normalize(requested.set),
     ));
     const skinIndex = Math.max(0, getCharacterSkins(character).findIndex(
       (skin) => normalize(skin.name) === normalize(requested.skin),
     ));
+    state.ready = true;
     selectCharacter(characterIndex, buildIndex, false, skinIndex);
 
     elements.loading.hidden = true;

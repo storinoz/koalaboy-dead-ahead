@@ -3,3 +3,7 @@ Thumbs.db
 desktop.ini
 node_modules/
 .tmp/
+.vercel/
+.env*
+!.env.example
+dist/
