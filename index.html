@@ -22,7 +22,7 @@
         document.documentElement.dataset.theme = "dark";
       }
     </script>
-    <link rel="stylesheet" href="styles.css?v=15">
+    <link rel="stylesheet" href="styles.css?v=16">
   </head>
   <body>
     <a class="skip-link" href="#content">Skip to content</a>
@@ -36,8 +36,14 @@
         </span>
       </a>
       <div class="topbar-actions">
-        <button class="button button-secondary admin-login" id="adminLogin" type="button" hidden><span aria-hidden="true">▲</span><span>Admin</span></button>
-        <button class="button button-secondary" id="adminLogout" type="button" hidden>Sign out</button>
+        <button class="button button-secondary admin-login" id="adminLogin" type="button" hidden>
+          <svg class="account-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>
+          <span>Koala Boy Login</span>
+        </button>
+        <button class="button button-secondary" id="adminLogout" type="button" hidden>
+          <svg class="account-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v16h5M10 12h10m-4-4 4 4-4 4"/></svg>
+          <span>Sign out</span>
+        </button>
         <button class="button button-secondary theme-toggle" id="themeToggle" type="button">
           <span class="theme-icon" id="themeIcon" aria-hidden="true"></span>
           <span class="theme-label" id="themeLabel"></span>
@@ -55,8 +61,7 @@
         </div>
         <label class="search-box" for="characterSearch">
           <span aria-hidden="true">⌕</span>
-          <input id="characterSearch" type="search" placeholder="Search character or skin" autocomplete="off">
-          <kbd>/</kbd>
+          <input id="characterSearch" type="search" aria-label="Search character or skin" placeholder="Search character or skin" autocomplete="off">
         </label>
         <details class="team-filter" id="teamFilter">
           <summary aria-label="Filter characters by team"><img id="teamFilterIcon" src="" alt="" width="24" height="24" hidden><span id="teamFilterName">All teams</span><span class="team-filter-chevron" aria-hidden="true">⌄</span></summary>
@@ -125,7 +130,7 @@
                 <a id="characterSource" class="source-link" href="#" target="_blank" rel="noreferrer">View source ↗</a>
               </div>
               <div class="admin-build-actions" id="adminBuildActions" hidden>
-                <span class="admin-indicator">Administrator</span>
+                <span class="admin-indicator">Koala Boy</span>
                 <button class="button button-primary" id="createBuild" type="button">+ Create build</button>
                 <button class="button button-secondary" id="editBuild" type="button" hidden>Edit build</button>
                 <button class="button button-danger" id="deleteBuild" type="button" hidden>Delete</button>
@@ -258,6 +263,6 @@
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <div class="team-tooltip" id="teamTooltip" role="tooltip" hidden></div>
-    <script src="app.js?v=15" type="module"></script>
+    <script src="app.js?v=16" type="module"></script>
   </body>
 </html>

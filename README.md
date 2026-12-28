@@ -77,7 +77,7 @@ A consolidação foi concluída: o repositório duplicado foi excluído. Todo o 
 
 ## Administração e armazenamento
 
-Sem login, os visitantes podem buscar unidades, filtrar Teams e consultar todas as builds. Depois de entrar pelo botão `Admin`, somente a conta Vercel autorizada vê `Create build`, `Edit build` e `Delete`. Os mesmos controles são verificados no servidor; não existe cadastro público de administradores.
+Sem login, os visitantes podem buscar unidades, filtrar Teams e consultar todas as builds. Depois de entrar pelo botão `Koala Boy Login`, somente a conta Vercel autorizada vê `Create build`, `Edit build` e `Delete`. Os mesmos controles são verificados no servidor; não existe cadastro público de administradores.
 
 Selecione o personagem e use `Create build`. Os atributos da configuração atual servem como ponto de partida. Dê um nome, escolha o conjunto, ajuste as prioridades com as setas, preencha os dois textos e publique. Para editar ou excluir, selecione uma build marcada como `Custom` no campo `Build / set`.
 

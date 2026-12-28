@@ -49,14 +49,14 @@ export async function initAdmin({ characters, itemAssets, getCharacter, getBuild
       $('adminLogout').hidden = !admin;
       $('adminBuildActions').hidden = !admin;
       $('adminLogin').disabled = !session.configured;
-      $('adminLogin').title = session.configured ? 'Sign in with Vercel' : 'Administrator sign-in is being configured';
+      $('adminLogin').title = session.configured ? 'Koala Boy Login · Sign in with Vercel' : 'Koala Boy Login is being configured';
     } catch {
       admin = false;
       $('adminBuildActions').hidden = true;
       $('adminLogout').hidden = true;
       $('adminLogin').hidden = false;
       $('adminLogin').disabled = true;
-      $('adminLogin').title = 'Administrator sign-in is temporarily unavailable';
+      $('adminLogin').title = 'Koala Boy Login is temporarily unavailable';
     }
   }
 
@@ -218,7 +218,7 @@ export async function initAdmin({ characters, itemAssets, getCharacter, getBuild
       }
       if (error.status === 403 || error.status === 401) {
         await refreshSession();
-        throw new Error('Your administrator session expired. Sign in again; your draft is still open.');
+        throw new Error('Your Koala Boy session expired. Sign in again; your draft is still open.');
       }
       throw error;
     }
@@ -259,5 +259,5 @@ export async function initAdmin({ characters, itemAssets, getCharacter, getBuild
   });
   $('retryCustomBuilds').addEventListener('click', reloadBuilds);
   await Promise.allSettled([reloadBuilds(), refreshSession()]);
-  if (new URLSearchParams(location.search).get('login') === 'failed') showToast('Sign-in failed. Only the site owner can administer builds.');
+  if (new URLSearchParams(location.search).get('login') === 'failed') showToast('Koala Boy Login failed. Only the site owner can manage builds.');
 }
